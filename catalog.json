@@ -147,7 +147,7 @@
             "uk": "",
             "en": ""
           },
-          "duration": 642.0,
+          "duration": 642,
           "subtitles": [
             "uk",
             "en"
@@ -259,8 +259,18 @@
           },
           "date": "2026-12-13",
           "notes": {
-            "uk": [],
-            "en": []
+            "uk": [
+              "Довідкові відео тепер на порталі",
+              "Спрощена навігація між режимами",
+              "Перегляд субтитрів під відео",
+              "Кнопка «Поділитися»"
+            ],
+            "en": [
+              "Help videos now on the portal",
+              "Simplified navigation between modes",
+              "View subtitles below videos",
+              "Share button"
+            ]
           },
           "duration": 612.2
         }
