@@ -85,8 +85,9 @@ jobs:
           path: portal
           sparse-checkout: |
             tools
-            site/index.html
+            site/js/i18n_strings.js
             requirements-whisper.txt
+          sparse-checkout-cone-mode: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -126,7 +127,7 @@ jobs:
           mkdir -p "$WORK"
           (cd portal && python -m tools.whisper_run --video /tmp/help/video.mp4 --output "$GITHUB_WORKSPACE/$WORK/whisper.json" --model medium --language uk)
           python -m tools.help_subtitles cues --whisper "$WORK/whisper.json" --out "$WORK/cues.json"
-          python -m tools.help_subtitles ui-strings --index portal/site/index.html --out "$WORK/ui.json"
+          python -m tools.help_subtitles ui-strings --strings portal/site/js/i18n_strings.js --out "$WORK/ui.json"
           python -m tools.help_subtitles meta --file "$FILE" --out "$WORK/meta.json"
 
       - name: Upload what the subtitle writer reads

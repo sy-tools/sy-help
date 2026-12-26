@@ -14,6 +14,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # What subtitles.yml reads from the portal, so that the tests notice when
+      # one of these moves there.
+      - name: Check out the portal
+        uses: actions/checkout@v7
+        with:
+          repository: sy-tools/sy-subtitles
+          path: portal
+          sparse-checkout: |
+            glossary
+            site/js/i18n_strings.js
+          sparse-checkout-cone-mode: false
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
