@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -121,7 +122,7 @@ def test_the_cli_turns_whisper_into_cues_and_cues_into_vtt(tmp_path):
     assert (tmp_path / "x.en.vtt").read_text(encoding="utf-8").endswith("Hello.\n")
 
 
-INDEX_HTML = """<script>
+STRINGS_JS = """// The interface strings.
 var I18N = {
   uk: {
     'prefs.help': '\\u0412\\u0456\\u0434\\u0435\\u043e',
@@ -135,14 +136,14 @@ var I18N = {
   },
 };
 var OTHER = { uk: { 'prefs.help': 'not this' } };
-</script>"""
+"""
 
 
 def test_ui_strings_pair_each_key_with_both_languages(tmp_path):
     from tools.help_subtitles import ui_strings
 
-    (tmp_path / "index.html").write_text(INDEX_HTML, encoding="utf-8")
-    assert ui_strings(tmp_path / "index.html") == {
+    (tmp_path / "strings.js").write_text(STRINGS_JS, encoding="utf-8")
+    assert ui_strings(tmp_path / "strings.js") == {
         "needs.review": {"en": "Needs review", "uk": "Потребує перевірки"},
         "only.en": {"en": "English only"},
         "prefs.help": {"en": "Video tutorials", "uk": "Відео"},
@@ -150,17 +151,21 @@ def test_ui_strings_pair_each_key_with_both_languages(tmp_path):
     }
 
 
-PORTAL_INDEX = Path("portal/site/index.html")
+PORTAL_STRINGS = Path("portal/site/js/i18n_strings.js")
 
 
-@pytest.mark.skipif(not PORTAL_INDEX.exists(), reason="the portal is checked out to portal/ only in subtitles.yml")
+# ci.yml checks the portal out. Without that this skipped everywhere, and the
+# strings moving to another file was first heard of as a failed Subtitles run.
+@pytest.mark.skipif(
+    not PORTAL_STRINGS.exists() and not os.environ.get("CI"), reason="no portal checkout in portal/"
+)
 def test_ui_strings_read_the_real_portal():
     from tools.help_subtitles import ui_strings
 
-    strings = ui_strings(PORTAL_INDEX)
+    strings = ui_strings(PORTAL_STRINGS)
     assert strings["prefs.help"]["en"] == "Video tutorials"
-    html = PORTAL_INDEX.read_text(encoding="utf-8")
-    key_lines = [line for line in html.splitlines() if line.startswith("    '")]
+    source = PORTAL_STRINGS.read_text(encoding="utf-8")
+    key_lines = [line for line in source.splitlines() if line.startswith("    '")]
     assert sum(len(v) for v in strings.values()) >= len(key_lines) - 20, "most interface strings were not read"
 
 

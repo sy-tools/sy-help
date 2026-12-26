@@ -2,7 +2,7 @@
 
     python -m tools.help_subtitles cues --whisper W.json --out cues.json
     python -m tools.help_subtitles vtt --cues cues.json --texts uk.json --out subs/FILE.uk.vtt
-    python -m tools.help_subtitles ui-strings --index portal/site/index.html --out ui.json
+    python -m tools.help_subtitles ui-strings --strings portal/site/js/i18n_strings.js --out ui.json
     python -m tools.help_subtitles meta --file FILE --out meta.json
     python -m tools.help_subtitles pending --select missing
 
@@ -127,15 +127,15 @@ def render_vtt(cues, texts):
     return "\n".join(blocks)
 
 
-def ui_strings(index_html):
+def ui_strings(strings_js):
     """The portal's interface strings, key -> {lang: text}.
 
     A tutorial names buttons and labels as the reader sees them, so the
     subtitles must quote them exactly, in either language.
     """
-    block = _I18N_BLOCK.search(Path(index_html).read_text(encoding="utf-8"))
+    block = _I18N_BLOCK.search(Path(strings_js).read_text(encoding="utf-8"))
     if not block:
-        raise ValueError(f"no `var I18N = {{` block in {index_html}")
+        raise ValueError(f"no `var I18N = {{` block in {strings_js}")
     strings = {}
     for lang in _I18N_LANG.finditer(block.group(1)):
         for entry in _I18N_ENTRY.finditer(lang["body"]):
@@ -193,7 +193,7 @@ def main(argv=None):
     p.add_argument("--texts", required=True, help="JSON array, one string per cue")
     p.add_argument("--out", required=True)
     p = sub.add_parser("ui-strings", help="the portal's interface strings in both languages")
-    p.add_argument("--index", required=True)
+    p.add_argument("--strings", required=True, help="the portal's site/js/i18n_strings.js")
     p.add_argument("--out", required=True)
     p = sub.add_parser("pending", help="print the files to subtitle, as a JSON array")
     p.add_argument("--catalog", default=catalog.DEFAULT_PATH)
@@ -212,7 +212,7 @@ def main(argv=None):
         _write(args.out, render_vtt(_read_json(args.cues), _read_json(args.texts)))
         print(f"wrote {args.out}")
     elif args.command == "ui-strings":
-        strings = ui_strings(args.index)
+        strings = ui_strings(args.strings)
         _write(args.out, json.dumps(strings, ensure_ascii=False, indent=1) + "\n")
         print(f"{len(strings)} interface strings -> {args.out}")
     elif args.command == "pending":

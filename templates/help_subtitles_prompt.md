@@ -16,7 +16,7 @@ the cue timings.
   GitHub) and drops or misplaces punctuation.
 - `ui.json`: every interface string of the portal, `key -> {"uk", "en"}`.
 
-Also read, in the portal checkout: `portal/glossary/CLAUDE.md` (Ukrainian orthography,
+Also read, in the portal checkout: `portal/glossary/AGENTS.md` (Ukrainian orthography,
 capitalisation, transliteration) and `portal/glossary/terms_lookup.yaml` (Sahaja Yoga
 terms, English to Ukrainian), for the few places the speaker uses them.
 
@@ -30,7 +30,7 @@ terms, English to Ukrainian), for the few places the speaker uses them.
 Correct the recognition; do not rewrite the speaker.
 
 - Fix misheard and misspelt words, glued or split words, and punctuation, by
-  the rules in `portal/glossary/CLAUDE.md`. Keep the speaker's own words and order;
+  the rules in `portal/glossary/AGENTS.md`. Keep the speaker's own words and order;
   drop only pure fillers (`ну`, `е-е`) when the sentence reads better without.
 - When the speaker names something on screen (a button, a menu item, a tab, a
   status), write it **exactly as `ui.json` has it in Ukrainian**, in «ялинках».
