@@ -10,7 +10,9 @@ name: Subtitles
 # with select=all, or a list of files, to redo some.
 #
 # Only the subtitles job holds the Claude token, through the `main`
-# environment, which accepts runs from main alone.
+# environment, which accepts runs from main alone. It installs nothing: whisper
+# brings a large tree of packages that no hash pins, so it runs in the cues job,
+# without the token, and hands its files over as an artifact.
 
 on:
   workflow_dispatch:
@@ -58,10 +60,9 @@ jobs:
           echo "To subtitle: $FILES"
           echo "files=$FILES" >> "$GITHUB_OUTPUT"
 
-  subtitles:
+  cues:
     needs: discover
     if: needs.discover.outputs.files != '[]'
-    environment: main
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -75,8 +76,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The portal: its whisper runner and pins, its interface strings (so the
-      # subtitles name buttons as the reader sees them) and its glossary.
+      # The portal: its whisper runner and pins, and its interface strings (so
+      # the subtitles name buttons as the reader sees them).
       - name: Check out the portal
         uses: actions/checkout@v7
         with:
@@ -84,16 +85,8 @@ jobs:
           path: portal
           sparse-checkout: |
             tools
-            glossary
             site/index.html
             requirements-whisper.txt
-
-      - name: Verify the Claude token
-        run: |
-          if [ -z "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}" ]; then
-            echo "::error::secret CLAUDE_CODE_OAUTH_TOKEN of the main environment is missing or empty"
-            exit 1
-          fi
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -136,20 +129,70 @@ jobs:
           python -m tools.help_subtitles ui-strings --index portal/site/index.html --out "$WORK/ui.json"
           python -m tools.help_subtitles meta --file "$FILE" --out "$WORK/meta.json"
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6  # v2
+      - name: Upload what the subtitle writer reads
+        uses: actions/upload-artifact@v7
+        with:
+          name: cues__${{ matrix.file }}
+          path: |
+            ${{ env.WORK }}/cues.json
+            ${{ env.WORK }}/ui.json
+            ${{ env.WORK }}/meta.json
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Install Claude Code
-        run: bun install -g @anthropic-ai/claude-code@latest
+  subtitles:
+    needs: [discover, cues]
+    # One recording whose cues failed must not stop the others: its own leg
+    # fails below, on the missing artifact.
+    if: "!cancelled() && needs.discover.result == 'success' && needs.discover.outputs.files != '[]'"
+    environment: main
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        file: ${{ fromJson(needs.discover.outputs.files) }}
+      fail-fast: false
+      max-parallel: 4
+    env:
+      FILE: ${{ matrix.file }}
+      WORK: help-work
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Resolve executable paths
-        id: tools
+      # The glossary the prompt names.
+      - name: Check out the portal
+        uses: actions/checkout@v7
+        with:
+          repository: sy-tools/sy-subtitles
+          path: portal
+          sparse-checkout: glossary
+          persist-credentials: false
+
+      - name: Fetch the cues
+        uses: actions/download-artifact@v8
+        with:
+          name: cues__${{ matrix.file }}
+          path: help-work
+
+      - name: Verify the Claude token
         run: |
-          echo "bun=$(which bun)" >> "$GITHUB_OUTPUT"
-          echo "claude=$(which claude)" >> "$GITHUB_OUTPUT"
+          if [ -z "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}" ]; then
+            echo "::error::secret CLAUDE_CODE_OAUTH_TOKEN of the main environment is missing or empty"
+            exit 1
+          fi
 
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # No path_to_claude_code_executable: the pinned action installs the CLI
+      # version it was released with, and the updater stays off.
       - name: Write the subtitle texts
-        uses: anthropics/claude-code-action@4d75e5f390ee76b2e09c1980ecc99ff3a2e088c8  # v1.0.275
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1.0.298
+        env:
+          DISABLE_AUTOUPDATER: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The job's own read-only token, so the action does not mint one of
@@ -158,8 +201,6 @@ jobs:
           # ingest.yml dispatches this run with GITHUB_TOKEN, so its actor is
           # the github-actions bot, which the action refuses unless named.
           allowed_bots: github-actions
-          path_to_bun_executable: ${{ steps.tools.outputs.bun }}
-          path_to_claude_code_executable: ${{ steps.tools.outputs.claude }}
           # Least privilege: the text comes from recognised speech, and the
           # agent only reads and writes two JSON files. No shell means nothing
           # in the job's environment (the OAuth token) is within its reach.

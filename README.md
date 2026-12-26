@@ -73,7 +73,8 @@ and accepts a blob of up to about 40 MiB. So the admin cuts the raw file into
    cues, Claude writes each cue's text, `tools/help_subtitles.py` puts it back
    on the timings), commits `subs/`, records the languages in the catalog, and
    deploys again. Only this workflow holds `CLAUDE_CODE_OAUTH_TOKEN`, through
-   the `main` environment, which accepts runs from `main` alone.
+   the `main` environment, which accepts runs from `main` alone, and only its
+   job that installs no packages: whisper runs in a job of its own, before it.
 
 A failed ingest leaves its branch, and so the upload: re-run it from Actions.
 
